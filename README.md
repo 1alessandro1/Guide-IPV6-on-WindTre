@@ -113,6 +113,8 @@ Riavvia i servizi di rete e sicurezza (oppure esegui direttamente `reboot` per t
 
 ## 4. Hardening del client Linux (Parrot OS)
 
+### Attivazione delle IPv6 Privacy Extensions
+
 Sul client **Parrot OS**, attiva in modo permanente le **IPv6 Privacy Extensions** (`use_tempaddr=2`) affinché il sistema generi e ruoti indirizzi IPv6 temporanei invece di derivarli dall'indirizzo MAC della scheda di rete (`enx00e04c680012`):
 
 ```sh
@@ -120,6 +122,19 @@ printf "net.ipv6.conf.all.use_tempaddr=2\nnet.ipv6.conf.default.use_tempaddr=2\n
 sudo sysctl --system >/dev/null
 
 ```
+
+### Priorità del traffico IPv6 ULA rispetto a IPv4 (`/etc/gai.conf`)
+
+Poiché la rete locale utilizza indirizzi privati **ULA** (`fd06:db47:5ca6::/48`) tradotti in uscita tramite **NAT66**, i sistemi Linux e i browser applicano di default le regole di selezione degli indirizzi dello standard **RFC 6724**, che assegnano a IPv4 pubblico (precedenza `35`) una priorità superiore rispetto alle sottoreti ULA (precedenza `3`). Senza questa correzione, sui siti dual-stack il sistema preferirebbe comunque IPv4, relegando IPv6 al solo traffico IPv6-only.
+
+Aggiungendo queste due direttive a `/etc/gai.conf` si istruisce `glibc` (e i browser che si appoggiano al resolver di sistema, come Chromium) ad associare il prefisso locale `fd06:db47:5ca6::/48` allo spazio degli indirizzi IPv6 globali (`label 1`) e ad elevarne la precedenza a `50` (superiore al `35` di IPv4), rendendo IPv6 il canale principale predefinito per tutta la navigazione:
+
+```sh
+sudo sh -c 'printf "\nlabel fd06:db47:5ca6::/48 1\nprecedence fd06:db47:5ca6::/48 50\n" >> /etc/gai.conf'
+
+```
+
+*(Nota: se si reinstalla ImmortalWrt da zero e il router genera un nuovo `ula_prefix` casuale in `/etc/config/network`, sostituire `fd06:db47:5ca6::/48` con il nuovo prefisso `/48` assegnato).*
 
 ---
 
